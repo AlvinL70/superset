@@ -94,17 +94,60 @@ export default styled.div`
     }
 
     .dt-pagination {
-      text-align: right;
-      /* use padding instead of margin so clientHeight can capture it */
-      padding-top: 0.5em;
-    }
-    .dt-pagination .pagination {
-      margin: 0;
+      display: flex;
+      justify-content: center;
+      align-items: center;
     }
 
-    .pagination > li > span.dt-pagination-ellipsis:focus,
-    .pagination > li > span.dt-pagination-ellipsis:hover {
-      background: ${theme.colors.grayscale.light5};
+    .dt-pagination .pagination {
+      display: inline-block;
+      margin: 16px 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .dt-pagination .pagination li {
+      display: inline;
+      margin: 0 4px;
+    }
+
+    .dt-pagination .pagination li span {
+      display: inline-block;
+      padding: 8px 12px;
+      text-decoration: none;
+      background-color: ${theme.colors.grayscale.light5};
+      border-radius: ${theme.borderRadius}px;
+      color: ${theme.colors.grayscale.dark1};
+      border: none;
+      cursor: pointer;
+    }
+
+    .dt-pagination .pagination li span:hover,
+    .dt-pagination .pagination li span:focus {
+      z-index: 2;
+      color: ${theme.colors.grayscale.dark1};
+      background-color: ${theme.colors.grayscale.light3};
+    }
+
+    .dt-pagination .pagination li.disabled span {
+      background-color: transparent;
+      cursor: default;
+      color: ${theme.colors.grayscale.dark1};
+    }
+
+    .dt-pagination .pagination li.disabled span:focus {
+      outline: none;
+    }
+
+    .dt-pagination .pagination li.active span {
+      z-index: 3;
+      color: ${theme.colors.grayscale.light5};
+      cursor: default;
+      background-color: ${theme.colors.primary.base};
+    }
+
+    .dt-pagination .pagination li.active span:focus {
+      outline: none;
     }
 
     .dt-no-results {

@@ -88,9 +88,26 @@ export default memo(
       currentPage,
       maxPageItemCount,
     );
+    const canGoPrev = currentPage > 0;
+    const canGoNext = currentPage < pageCount - 1;
+
     return (
       <div ref={ref} className="dt-pagination" style={style}>
         <ul className="pagination pagination-sm">
+          <li className={!canGoPrev ? 'disabled' : undefined}>
+            <span
+              role="button"
+              tabIndex={!canGoPrev ? -1 : 0}
+              onClick={e => {
+                e.preventDefault();
+                if (canGoPrev) {
+                  onPageChange(currentPage - 1);
+                }
+              }}
+            >
+              «
+            </span>
+          </li>
           {pageItems.map(item =>
             typeof item === 'number' ? (
               // actual page number
@@ -98,23 +115,39 @@ export default memo(
                 key={item}
                 className={currentPage === item ? 'active' : undefined}
               >
-                <a
-                  href={`#page-${item}`}
+                <span
                   role="button"
+                  tabIndex={currentPage === item ? -1 : 0}
                   onClick={e => {
                     e.preventDefault();
-                    onPageChange(item);
+                    if (currentPage !== item) {
+                      onPageChange(item);
+                    }
                   }}
                 >
                   {item + 1}
-                </a>
+                </span>
               </li>
             ) : (
-              <li key={item} className="dt-pagination-ellipsis">
+              <li key={item} className="disabled">
                 <span>…</span>
               </li>
             ),
           )}
+          <li className={!canGoNext ? 'disabled' : undefined}>
+            <span
+              role="button"
+              tabIndex={!canGoNext ? -1 : 0}
+              onClick={e => {
+                e.preventDefault();
+                if (canGoNext) {
+                  onPageChange(currentPage + 1);
+                }
+              }}
+            >
+              »
+            </span>
+          </li>
         </ul>
       </div>
     );
