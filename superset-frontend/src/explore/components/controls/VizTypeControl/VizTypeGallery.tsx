@@ -567,8 +567,11 @@ export default function VizTypeGallery(props: VizTypeGalleryProps) {
 
   // Auto-focus the search input when the component mounts
   useEffect(() => {
-    searchInputRef.current?.focus();
-  }, []);
+    // Use queueMicrotask to ensure the input is fully rendered before focusing
+    queueMicrotask(() => {
+      searchInputRef.current?.focus();
+    });
+  });
 
   const focusSearch = useCallback(() => {
     // "start searching" is actually a two-stage process.
