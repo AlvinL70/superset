@@ -295,3 +295,160 @@ test('does omit hiddenFormData when query_mode is not enabled', async () => {
     expect(formData[key]).toBeUndefined();
   });
 });
+
+describe('Document title management', () => {
+  test('updates document title when chart name is available', async () => {
+    const originalTitle = document.title;
+    const chartName = 'Test Chart Name';
+    const customState = {
+      ...reduxState,
+      explore: {
+        ...reduxState.explore,
+        sliceName: chartName,
+      },
+    };
+
+    const { unmount } = await waitFor(() =>
+      renderWithRouter({ initialState: customState }),
+    );
+
+    // Document title should be updated to chart name
+    expect(document.title).toBe(chartName);
+
+    // Clean up and verify title is restored
+    unmount();
+    expect(document.title).toBe(originalTitle);
+  });
+
+  test('does not update document title when chart name is not available', async () => {
+    const originalTitle = document.title;
+    const customState = {
+      ...reduxState,
+      explore: {
+        ...reduxState.explore,
+        sliceName: null,
+      },
+    };
+
+    await waitFor(() => renderWithRouter({ initialState: customState }));
+
+    // Document title should remain unchanged
+    expect(document.title).toBe(originalTitle);
+  });
+
+  test('restores original title when navigating away from chart', async () => {
+    const originalTitle = document.title;
+    const chartName = 'My Sales Chart';
+    const customState = {
+      ...reduxState,
+      explore: {
+        ...reduxState.explore,
+        sliceName: chartName,
+      },
+    };
+
+    const { unmount } = await waitFor(() =>
+      renderWithRouter({ initialState: customState }),
+    );
+
+    expect(document.title).toBe(chartName);
+
+    // Simulate navigating away by unmounting
+    unmount();
+
+    // Title should be restored to original
+    expect(document.title).toBe(originalTitle);
+  });
+
+  test('handles chart name with special characters', async () => {
+    const originalTitle = document.title;
+    const chartName = 'Sales: Q1 2024 (Revenue & Profit)';
+    const customState = {
+      ...reduxState,
+      explore: {
+        ...reduxState.explore,
+        sliceName: chartName,
+      },
+    };
+
+    const { unmount } = await waitFor(() =>
+      renderWithRouter({ initialState: customState }),
+    );
+
+    expect(document.title).toBe(chartName);
+
+    unmount();
+    expect(document.title).toBe(originalTitle);
+  });
+
+  test('updates title when switching between charts', async () => {
+    const originalTitle = document.title;
+    const chartName1 = 'First Chart';
+
+    const customState1 = {
+      ...reduxState,
+      explore: {
+        ...reduxState.explore,
+        sliceName: chartName1,
+      },
+    };
+
+    const { unmount: unmount1 } = await waitFor(() =>
+      renderWithRouter({ initialState: customState1 }),
+    );
+
+    expect(document.title).toBe(chartName1);
+
+    // Simulate navigating to a different chart
+    unmount1();
+
+    const chartName2 = 'Second Chart';
+    const customState2 = {
+      ...reduxState,
+      explore: {
+        ...reduxState.explore,
+        sliceName: chartName2,
+      },
+    };
+
+    const { unmount: unmount2 } = await waitFor(() =>
+      renderWithRouter({ initialState: customState2 }),
+    );
+
+    expect(document.title).toBe(chartName2);
+
+    unmount2();
+    expect(document.title).toBe(originalTitle);
+  });
+
+  test('handles empty string chart name', async () => {
+    const originalTitle = document.title;
+    const customState = {
+      ...reduxState,
+      explore: {
+        ...reduxState.explore,
+        sliceName: '',
+      },
+    };
+
+    await waitFor(() => renderWithRouter({ initialState: customState }));
+
+    // Empty string is falsy, so title should not be updated
+    expect(document.title).toBe(originalTitle);
+  });
+
+  test('handles undefined chart name', async () => {
+    const originalTitle = document.title;
+    const customState = {
+      ...reduxState,
+      explore: {
+        ...reduxState.explore,
+        sliceName: undefined,
+      },
+    };
+
+    await waitFor(() => renderWithRouter({ initialState: customState }));
+
+    expect(document.title).toBe(originalTitle);
+  });
+});

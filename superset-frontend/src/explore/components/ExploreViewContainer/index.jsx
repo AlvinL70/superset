@@ -397,6 +397,17 @@ function ExploreViewContainer(props) {
     };
   }, [handleKeydown, previousHandleKeyDown]);
 
+  // Update document title when viewing a chart
+  useEffect(() => {
+    const originalDocumentTitle = document.title;
+    if (props.sliceName) {
+      document.title = props.sliceName;
+    }
+    return () => {
+      document.title = originalDocumentTitle;
+    };
+  }, [props.sliceName]);
+
   useEffect(() => {
     if (wasDynamicPluginLoading && !isDynamicPluginLoading) {
       // reload the controls now that we actually have the control config
