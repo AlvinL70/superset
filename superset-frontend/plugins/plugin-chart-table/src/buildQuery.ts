@@ -84,6 +84,8 @@ const buildQuery: BuildQuery<TableChartFormData> = (
     let { metrics, orderby = [], columns = [] } = baseQueryObject;
     const { extras = {} } = baseQueryObject;
     let postProcessing: PostProcessingRule[] = [];
+    const useAllRecordsForPercentage =
+      formData.percent_metrics_calculation === 'all_records';
     const nonCustomNorInheritShifts = ensureIsArray(
       formData.time_compare,
     ).filter((shift: string) => shift !== 'custom' && shift !== 'inherit');
@@ -128,6 +130,8 @@ const buildQuery: BuildQuery<TableChartFormData> = (
         orderby = [[metrics[0], false]];
       }
       // add postprocessing for percent metrics only when in aggregation mode
+      // When using "all_records" mode, we skip the contribution calculation here
+      // and will apply it in transformProps after fetching full dataset totals
       if (percentMetrics && percentMetrics.length > 0) {
         const percentMetricsLabelsWithTimeComparison = isTimeComparison(
           formData,
@@ -145,15 +149,21 @@ const buildQuery: BuildQuery<TableChartFormData> = (
           metrics.concat(percentMetrics),
           getMetricLabel,
         );
-        postProcessing = [
-          {
-            operation: 'contribution',
-            options: {
-              columns: percentMetricLabels,
-              rename_columns: percentMetricLabels.map(x => `%${x}`),
+
+        // Only apply contribution post-processing for "row_limit" mode
+        // For "all_records" mode, we'll calculate percentages in the frontend
+        // after fetching full dataset totals from an auxiliary query
+        if (!useAllRecordsForPercentage) {
+          postProcessing = [
+            {
+              operation: 'contribution',
+              options: {
+                columns: percentMetricLabels,
+                rename_columns: percentMetricLabels.map(x => `%${x}`),
+              },
             },
-          },
-        ];
+          ];
+        }
       }
       // Add the operator for the time comparison if some is selected
       if (!isEmpty(timeOffsets)) {
@@ -228,6 +238,8 @@ const buildQuery: BuildQuery<TableChartFormData> = (
     });
 
     const extraQueries: QueryObject[] = [];
+
+    // Create auxiliary query for totals when show_totals is enabled
     if (
       metrics?.length &&
       formData.show_totals &&
@@ -242,6 +254,28 @@ const buildQuery: BuildQuery<TableChartFormData> = (
         order_desc: undefined, // we don't need orderby stuff here,
         orderby: undefined, // because this query will be used for get total aggregation.
       });
+    }
+
+    // Create auxiliary query for full dataset totals when calculating percentage
+    // metrics in "all_records" mode
+    if (
+      useAllRecordsForPercentage &&
+      percentMetrics &&
+      percentMetrics.length > 0 &&
+      queryMode === QueryMode.Aggregate
+    ) {
+      // Only add if not already added by show_totals
+      if (!formData.show_totals) {
+        extraQueries.push({
+          ...queryObject,
+          columns: [],
+          row_limit: 0,
+          row_offset: 0,
+          post_processing: [],
+          order_desc: undefined,
+          orderby: undefined,
+        });
+      }
     }
 
     const interactiveGroupBy = formData.extra_form_data?.interactive_groupby;

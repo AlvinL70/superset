@@ -121,8 +121,8 @@ const percentMetricsControl: typeof sharedControls.metrics = {
   ...sharedControls.metrics,
   label: t('Percentage metrics'),
   description: t(
-    'Select one or many metrics to display, that will be displayed in the percentages of total. ' +
-      'Percentage metrics will be calculated only from data within the row limit. ' +
+    'Select one or many metrics to display as percentages of total. ' +
+      'Use the "Percentage metric calculation" control to choose whether percentages are calculated from the limited rows or all records. ' +
       'You can use an aggregation function on a column or write custom SQL to create a percentage metric.',
   ),
   visibility: isAggMode,
@@ -297,6 +297,33 @@ const config: ControlPanelConfig = {
           {
             name: 'percent_metrics',
             config: percentMetricsControl,
+          },
+        ],
+        [
+          {
+            name: 'percent_metrics_calculation',
+            config: {
+              type: 'SelectControl',
+              label: t('Percentage metric calculation'),
+              description: t(
+                'Choose how percentage metrics are calculated. "Row limit" (default) calculates percentages based only on the rows returned by the query. ' +
+                '"All records" calculates percentages based on the total of all records in the dataset, requiring an additional query.',
+              ),
+              default: 'row_limit',
+              choices: [
+                ['row_limit', t('Row limit')],
+                ['all_records', t('All records')],
+              ],
+              visibility: ({ controls }: ControlPanelsContainerProps) => {
+                const percentMetrics = controls?.percent_metrics?.value;
+                return (
+                  isAggMode({ controls }) &&
+                  Array.isArray(percentMetrics) &&
+                  percentMetrics.length > 0
+                );
+              },
+              resetOnHide: false,
+            },
           },
         ],
         ['adhoc_filters'],

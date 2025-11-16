@@ -148,5 +148,111 @@ describe('plugin-chart-table', () => {
       expect(queries[1].extras?.time_grain_sqla).toEqual(TimeGranularity.MONTH);
       expect(queries[1].extras?.where).toEqual("(status IN ('In Process'))");
     });
+
+    it('should add post-processing for percent metrics in row_limit mode (default)', () => {
+      const query = buildQuery({
+        ...basicFormData,
+        query_mode: QueryMode.Aggregate,
+        metrics: ['aaa'],
+        percent_metrics: ['bbb'],
+        percent_metrics_calculation: 'row_limit',
+      }).queries[0];
+      expect(query.metrics).toEqual(['aaa', 'bbb']);
+      expect(query.post_processing).toEqual([
+        {
+          operation: 'contribution',
+          options: {
+            columns: ['bbb'],
+            rename_columns: ['%bbb'],
+          },
+        },
+      ]);
+    });
+
+    it('should NOT add post-processing for percent metrics in all_records mode', () => {
+      const query = buildQuery({
+        ...basicFormData,
+        query_mode: QueryMode.Aggregate,
+        metrics: ['aaa'],
+        percent_metrics: ['bbb'],
+        percent_metrics_calculation: 'all_records',
+      }).queries[0];
+      expect(query.metrics).toEqual(['aaa', 'bbb']);
+      expect(query.post_processing).toEqual([]);
+    });
+
+    it('should create auxiliary query for full dataset totals in all_records mode', () => {
+      const { queries } = buildQuery({
+        ...basicFormData,
+        query_mode: QueryMode.Aggregate,
+        metrics: ['aaa'],
+        percent_metrics: ['bbb'],
+        percent_metrics_calculation: 'all_records',
+      });
+      expect(queries).toHaveLength(2);
+      // Main query
+      expect(queries[0].metrics).toEqual(['aaa', 'bbb']);
+      expect(queries[0].post_processing).toEqual([]);
+      // Auxiliary query for totals
+      expect(queries[1].metrics).toEqual(['aaa', 'bbb']);
+      expect(queries[1].columns).toEqual([]);
+      expect(queries[1].row_limit).toEqual(0);
+      expect(queries[1].row_offset).toEqual(0);
+      expect(queries[1].post_processing).toEqual([]);
+    });
+
+    it('should not duplicate auxiliary query when both show_totals and all_records are enabled', () => {
+      const { queries } = buildQuery({
+        ...basicFormData,
+        query_mode: QueryMode.Aggregate,
+        metrics: ['aaa'],
+        percent_metrics: ['bbb'],
+        percent_metrics_calculation: 'all_records',
+        show_totals: true,
+      });
+      // Should only have 2 queries: main query + one auxiliary query (shared for both features)
+      expect(queries).toHaveLength(2);
+      expect(queries[0].metrics).toEqual(['aaa', 'bbb']);
+      expect(queries[1].columns).toEqual([]);
+      expect(queries[1].row_limit).toEqual(0);
+    });
+
+    it('should add post-processing by default when percent_metrics_calculation is not specified', () => {
+      const query = buildQuery({
+        ...basicFormData,
+        query_mode: QueryMode.Aggregate,
+        metrics: ['aaa'],
+        percent_metrics: ['bbb'],
+      }).queries[0];
+      expect(query.metrics).toEqual(['aaa', 'bbb']);
+      expect(query.post_processing).toEqual([
+        {
+          operation: 'contribution',
+          options: {
+            columns: ['bbb'],
+            rename_columns: ['%bbb'],
+          },
+        },
+      ]);
+    });
+
+    it('should work correctly with server_pagination and all_records mode', () => {
+      const { queries } = buildQuery({
+        ...basicFormData,
+        query_mode: QueryMode.Aggregate,
+        metrics: ['aaa'],
+        percent_metrics: ['bbb'],
+        percent_metrics_calculation: 'all_records',
+        server_pagination: true,
+      }, {
+        ownState: { pageSize: 10, currentPage: 0 },
+      });
+      // Should have 3 queries: main query, row count query, totals query
+      expect(queries).toHaveLength(3);
+      expect(queries[0].metrics).toEqual(['aaa', 'bbb']);
+      expect(queries[0].post_processing).toEqual([]);
+      expect(queries[1].is_rowcount).toBe(true);
+      expect(queries[2].row_limit).toEqual(0); // totals query
+    });
   });
 });

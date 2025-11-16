@@ -626,16 +626,6 @@ const transformProps = (
     ? ensureIsArray(timeOffsets)[0]
     : '';
 
-  const [metrics, percentMetrics, columns] = processColumns(chartProps);
-  let comparisonColumns: DataColumnMeta[] = [];
-  if (isUsingTimeComparison) {
-    comparisonColumns = processComparisonColumns(
-      columns,
-      chartProps,
-      comparisonSuffix,
-    );
-  }
-
   let baseQuery;
   let countQuery;
   let totalQuery;
@@ -647,18 +637,138 @@ const transformProps = (
     [baseQuery, totalQuery] = queriesData;
     rowCount = baseQuery?.rowcount ?? 0;
   }
-  const data = processDataRecords(baseQuery?.data, columns);
+
+  // Calculate percentage metrics in frontend when using "all_records" mode
+  const useAllRecordsForPercentage =
+    formData.percent_metrics_calculation === 'all_records';
+  let processedData = baseQuery?.data;
+  let updatedQueriesData = queriesData;
+
+  if (
+    useAllRecordsForPercentage &&
+    formData.percent_metrics &&
+    formData.percent_metrics.length > 0 &&
+    queryMode === QueryMode.Aggregate &&
+    totalQuery?.data?.[0]
+  ) {
+    // Get the raw percent metric names (without '%' prefix)
+    const rawPercentMetrics = ensureIsArray(formData.percent_metrics).map(getMetricLabel);
+    const fullDatasetTotals = totalQuery.data[0];
+
+    // Build list of all metric names including time comparison variants
+    const allMetricNames: string[] = [];
+    const allPercentColumns: string[] = [];
+    rawPercentMetrics.forEach((metricName: string) => {
+      allMetricNames.push(metricName);
+      allPercentColumns.push(`%${metricName}`);
+      // Add time comparison variants if using time comparison
+      if (isUsingTimeComparison && !isEmpty(timeOffsets)) {
+        timeOffsets.forEach((offset: string) => {
+          allMetricNames.push(`${metricName}__${offset}`);
+          allPercentColumns.push(`%${metricName}__${offset}`);
+        });
+      }
+    });
+
+    // Calculate percentages for each row using full dataset totals
+    processedData = baseQuery?.data?.map((row: DataRecord) => {
+      const newRow = { ...row };
+      allMetricNames.forEach((metricName: string) => {
+        const value = row[metricName];
+        // For time comparison metrics, use the base metric total
+        const baseMetricName = metricName.includes('__')
+          ? metricName.split('__')[0]
+          : metricName;
+        const total = fullDatasetTotals[metricName] || fullDatasetTotals[baseMetricName];
+        const percentKey = `%${metricName}`;
+
+        // Calculate percentage: (value / total)
+        if (
+          typeof value === 'number' &&
+          typeof total === 'number' &&
+          total !== 0
+        ) {
+          newRow[percentKey] = value / total;
+        } else {
+          newRow[percentKey] = null;
+        }
+      });
+      return newRow;
+    });
+
+    // Update queriesData to include percent columns in colnames and coltypes
+    updatedQueriesData = queriesData.map((query, idx) => {
+      if (idx === 0 && query?.colnames && query?.coltypes) {
+        return {
+          ...query,
+          data: processedData,
+          colnames: [...query.colnames, ...allPercentColumns],
+          coltypes: [
+            ...query.coltypes,
+            ...allPercentColumns.map(() => GenericDataType.Numeric),
+          ],
+        };
+      }
+      return query;
+    });
+  }
+
+  const [metrics, percentMetrics, columns] = processColumns({
+    ...chartProps,
+    queriesData: updatedQueriesData,
+  });
+  let comparisonColumns: DataColumnMeta[] = [];
+  if (isUsingTimeComparison) {
+    comparisonColumns = processComparisonColumns(
+      columns,
+      {
+        ...chartProps,
+        queriesData: updatedQueriesData,
+      },
+      comparisonSuffix,
+    );
+  }
+
+  const data = processDataRecords(processedData, columns);
   const comparisonData = processComparisonDataRecords(
-    baseQuery?.data,
+    processedData,
     columns,
     comparisonSuffix,
   );
-  const totals =
+
+  // Calculate totals, and add percentage columns if in all_records mode
+  let totals =
     showTotals && queryMode === QueryMode.Aggregate
       ? isUsingTimeComparison
         ? processComparisonTotals(comparisonSuffix, totalQuery?.data)
         : totalQuery?.data[0]
       : undefined;
+
+  // When using all_records mode with show_totals, the totals row should show 100% for percentage metrics
+  if (
+    totals &&
+    useAllRecordsForPercentage &&
+    formData.percent_metrics &&
+    formData.percent_metrics.length > 0
+  ) {
+    const rawPercentMetrics = ensureIsArray(formData.percent_metrics).map(getMetricLabel);
+    const updatedTotals = { ...totals };
+
+    rawPercentMetrics.forEach((metricName: string) => {
+      const percentKey = `%${metricName}`;
+      // Totals row shows 100% (1.0) since it represents the sum of all records
+      updatedTotals[percentKey] = 1.0;
+
+      // Handle time comparison variants
+      if (isUsingTimeComparison && !isEmpty(timeOffsets)) {
+        timeOffsets.forEach((offset: string) => {
+          updatedTotals[`%${metricName}__${offset}`] = 1.0;
+        });
+      }
+    });
+
+    totals = updatedTotals;
+  }
 
   const passedData = isUsingTimeComparison ? comparisonData || [] : data;
   const passedColumns = isUsingTimeComparison ? comparisonColumns : columns;
