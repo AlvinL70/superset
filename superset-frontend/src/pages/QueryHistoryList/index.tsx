@@ -233,12 +233,14 @@ function QueryList({ addDangerToast }: QueryListProps) {
         size: 'xl',
         Cell: ({
           row: {
-            original: { status, start_time, end_time },
+            original: { status, start_time, start_running_time, end_time },
           },
         }: any) => {
           const timerType = status === QueryState.Failed ? 'danger' : status;
+          // Use start_running_time for actual execution time, fallback to start_time for backward compatibility
+          const startTimestamp = start_running_time || start_time;
           const timerTime = end_time
-            ? extendedDayjs(extendedDayjs.utc(end_time - start_time)).format(
+            ? extendedDayjs(extendedDayjs.utc(end_time - startTimestamp)).format(
                 TIME_WITH_MS,
               )
             : '00:00:00.000';
